@@ -44,5 +44,18 @@ services:
         condition: service_healthy
     restart: "no"
 
+  migrate-incident:
+    image: migrate/migrate:v4.18.3
+    volumes:
+      - ./migrations/incident:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://xdr:xdr@postgres:5432/incident?sslmode=disable"
+      - "up"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   pgdata:

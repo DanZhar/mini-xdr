@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 TI_DB_URL ?= postgres://xdr:xdr@localhost:5432/ti?sslmode=disable
 
-.PHONY: up down reset logs migrate-ti build test lint run-ti
+.PHONY: up down reset logs migrate-ti migrate-incident build test lint run-ti run-incident
 
 ## Infrastructure
 up:            ## Start Postgres, Redis and apply migrations
@@ -19,9 +19,13 @@ logs:
 migrate-ti:    ## Re-run TI migrations
 	$(COMPOSE) run --rm migrate-ti
 
+migrate-incident:
+	$(COMPOSE) run --rm migrate-incident
+
 ## Go
 build:
 	go build -o bin/ti-service ./cmd/ti-service
+	go build -o bin/incident-service ./cmd/incident-service
 
 run-ti:
 	@if [ -z "$${URLHAUS_AUTH_KEY:-}" ] && [ -f .env ]; then \
@@ -29,6 +33,9 @@ run-ti:
 		export URLHAUS_AUTH_KEY; \
 	fi; \
 	exec go run ./cmd/ti-service
+
+run-incident:
+	go run ./cmd/incident-service
 
 test:
 	go test -race -count=1 ./...
