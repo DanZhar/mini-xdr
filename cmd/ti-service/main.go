@@ -79,12 +79,14 @@ func run(logger *slog.Logger) error {
 		return fmt.Errorf("ping db: %w", err)
 	}
 
+	store := storage.NewIndicatorStore(pool)
+	mux.HandleFunc("GET /indicators/lookup", lookupURLHandler(logger, store))
+
 	if cfg.URLhausAuthKey != "" {
 		workerCtx, cancelWorker := context.WithCancel(ctx)
 		workerDone := make(chan struct{})
 
 		client := &http.Client{Timeout: time.Minute}
-		store := storage.NewIndicatorStore(pool)
 		feedStore := storage.NewFeedStore(pool)
 
 		go func() {

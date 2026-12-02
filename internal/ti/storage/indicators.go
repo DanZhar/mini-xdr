@@ -2,11 +2,15 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/DanZhar/mini-xdr/internal/ti/domain"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+var ErrIndicatorNotFound = errors.New("indicator not found")
 
 type IndicatorStore struct {
 	pool *pgxpool.Pool
@@ -18,6 +22,22 @@ func NewIndicatorStore(pool *pgxpool.Pool) *IndicatorStore {
 	}
 
 	return &indicatorStore
+}
+
+func (s *IndicatorStore) LookupURL(ctx context.Context, value string) (domain.Indicator, error) {
+	indicator := domain.Indicator{Type: domain.TypeURL, Value: value}
+	err := s.pool.QueryRow(ctx, `
+		SELECT first_seen, last_seen
+		FROM indicators
+		WHERE type = $1 AND value = $2
+	`, indicator.Type, indicator.Value).Scan(&indicator.FirstSeen, &indicator.LastSeen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Indicator{}, ErrIndicatorNotFound
+	}
+	if err != nil {
+		return domain.Indicator{}, fmt.Errorf("lookup URL indicator: %w", err)
+	}
+	return indicator, nil
 }
 
 func (s *IndicatorStore) Upsert(ctx context.Context, source string, inds []domain.Indicator) error {

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -59,6 +60,18 @@ func TestIndicatorStoreUpsert(t *testing.T) {
 	if !firstSeen.Equal(older) || !lastSeen.Equal(newer) || !seenAt.Equal(newer) {
 		t.Fatalf("unexpected dates: first_seen=%v last_seen=%v seen_at=%v",
 			firstSeen, lastSeen, seenAt)
+	}
+
+	found, err := store.LookupURL(ctx, ind.Value)
+	if err != nil {
+		t.Fatalf("lookup stored URL: %v", err)
+	}
+	if found.Type != domain.TypeURL || found.Value != ind.Value ||
+		!found.FirstSeen.Equal(older) || !found.LastSeen.Equal(newer) {
+		t.Fatalf("unexpected lookup result: %+v", found)
+	}
+	if _, err := store.LookupURL(ctx, ind.Value+"/missing"); !errors.Is(err, ErrIndicatorNotFound) {
+		t.Fatalf("lookup missing URL: got %v, want %v", err, ErrIndicatorNotFound)
 	}
 
 	if err := store.Upsert(ctx, "another-feed", []domain.Indicator{ind}); err != nil {
