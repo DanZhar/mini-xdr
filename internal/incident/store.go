@@ -27,6 +27,20 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
+func (s *Store) FindByID(ctx context.Context, id int64) (Incident, bool, error) {
+	record := Incident{ID: id}
+	err := s.pool.QueryRow(ctx, `
+		SELECT event_id, url, created_at FROM incidents WHERE id = $1
+	`, id).Scan(&record.EventID, &record.URL, &record.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Incident{}, false, nil
+	}
+	if err != nil {
+		return Incident{}, false, fmt.Errorf("find incident by ID: %w", err)
+	}
+	return record, true, nil
+}
+
 func (s *Store) FindByEventID(ctx context.Context, eventID string) (Incident, bool, error) {
 	record := Incident{EventID: eventID}
 	err := s.pool.QueryRow(ctx, `

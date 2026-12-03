@@ -23,6 +23,15 @@ type memoryStore struct {
 	writes  int
 }
 
+func (s *memoryStore) FindByID(_ context.Context, id int64) (Incident, bool, error) {
+	for _, record := range s.records {
+		if record.ID == id {
+			return record, true, nil
+		}
+	}
+	return Incident{}, false, nil
+}
+
 func (s *memoryStore) FindByEventID(_ context.Context, eventID string) (Incident, bool, error) {
 	record, exists := s.records[eventID]
 	return record, exists, nil
@@ -60,7 +69,7 @@ func TestEventCorrelation(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := &memoryStore{records: make(map[string]Incident)}
-	handler := eventsHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), ti, store)
+	handler := NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), ti, store)
 
 	for _, tt := range []struct {
 		name       string
@@ -90,6 +99,35 @@ func TestEventCorrelation(t *testing.T) {
 				}
 				if record.ID != 1 || record.EventID != "evt-1" || record.URL != knownURL {
 					t.Fatalf("unexpected incident: %+v", record)
+				}
+			}
+		})
+	}
+	for _, tt := range []struct {
+		id         string
+		wantStatus int
+	}{
+		{"1", http.StatusOK},
+		{"2", http.StatusNotFound},
+		{"bad", http.StatusBadRequest},
+		{"0", http.StatusBadRequest},
+		{"-1", http.StatusBadRequest},
+		{"9223372036854775808", http.StatusBadRequest},
+	} {
+		t.Run("get incident "+tt.id, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/incidents/"+tt.id, nil)
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			if res.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", res.Code, tt.wantStatus, res.Body)
+			}
+			if tt.wantStatus == http.StatusOK {
+				var record Incident
+				if err := json.Unmarshal(res.Body.Bytes(), &record); err != nil {
+					t.Fatal(err)
+				}
+				if want := store.records["evt-1"]; record != want {
+					t.Fatalf("got %+v, want %+v", record, want)
 				}
 			}
 		})

@@ -50,4 +50,12 @@ func TestStoreRecord(t *testing.T) {
 	if _, ok, err := store.FindByEventID(ctx, eventID+"-missing"); err != nil || ok {
 		t.Fatalf("FindByEventID for unknown ID: got %v and %v", ok, err)
 	}
+	found, ok, err = store.FindByID(ctx, first.ID)
+	if err != nil || !ok || found.ID != first.ID || found.EventID != first.EventID ||
+		found.URL != first.URL || !found.CreatedAt.Equal(first.CreatedAt) {
+		t.Fatalf("FindByID: got %+v, %v, %v, want %+v", found, ok, err, first)
+	}
+	if _, ok, err := store.FindByID(ctx, -first.ID); err != nil || ok {
+		t.Fatalf("FindByID for unknown ID: got %v and %v", ok, err)
+	}
 }

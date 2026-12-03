@@ -18,16 +18,18 @@ type matcher interface {
 }
 
 type incidentStore interface {
+	FindByID(ctx context.Context, id int64) (Incident, bool, error)
 	FindByEventID(ctx context.Context, eventID string) (Incident, bool, error)
 	Record(ctx context.Context, eventID, value string) (Incident, error)
 }
 
-func NewHandler(logger *slog.Logger, ti *TIClient, store *Store) http.Handler {
+func NewHandler(logger *slog.Logger, ti *TIClient, store incidentStore) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, "ok")
 	})
 	mux.HandleFunc("POST /events", eventsHandler(logger, ti, store))
+	mux.HandleFunc("GET /incidents/{id}", getIncidentHandler(logger, store))
 	return mux
 }
 
